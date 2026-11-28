@@ -133,6 +133,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
         <label>WhatsApp number (country code, no plus or spaces)</label><input id="s-whatsapp" type="text" inputmode="numeric" placeholder="923012193254">
         <label>Facebook page link</label><input id="s-facebook" type="url" placeholder="https://facebook.com/yourpage">
         <label>Instagram link</label><input id="s-instagram" type="url" placeholder="https://instagram.com/yourname">
+        <label>Live chat code from tawk.to (leave empty to hide the live chat)</label><input id="s-tawk" type="text" placeholder="6b0564388e6f59d4de499ca7/default">
       </div>
       <div class="card">
         <h3>Delivery</h3>
@@ -354,10 +355,19 @@ $("s-add").onclick = async () => {
 };
 
 /* ---------- shop settings ---------- */
-const KEYS = ["whatsapp", "facebook", "instagram", "delivery_charge", "free_over"];
+const KEYS = ["whatsapp", "facebook", "instagram", "tawk", "delivery_charge", "free_over"];
+// accepts "id/widget", an embed link, or the whole pasted tawk.to script
+function cleanTawk(v) {
+  v = (v || "").trim(); if (!v) return "";
+  const m = v.match(/embed\.tawk\.to\/([a-z0-9]+)(?:\/([a-z0-9]+))?/i);
+  if (m) return m[1] + "/" + (m[2] || "default");
+  return /^[a-z0-9]{10,40}(\/[a-z0-9]+)?$/i.test(v) ? v : null;
+}
 async function loadSettings() { const { data, error } = await sb.from("store_settings").select("key,value"); if (error) return fail(error); data.forEach(r => { const el = $("s-" + r.key); if (el) el.value = r.value; }); }
 $("s-save").onclick = async () => {
-  const rows = KEYS.map(k => ({ key: k, value: k === "whatsapp" ? $("s-" + k).value.replace(/\D/g, "") : $("s-" + k).value.trim() }));
+  const tawk = cleanTawk($("s-tawk").value); if (tawk === null) return toast("That does not look like a tawk.to code", true);
+  $("s-tawk").value = tawk;
+  const rows = KEYS.map(k => ({ key: k, value: k === "whatsapp" ? $("s-" + k).value.replace(/\D/g, "") : k === "tawk" ? tawk : $("s-" + k).value.trim() }));
   const bad = rows.find(r => (r.key === "facebook" || r.key === "instagram") && r.value && !/^https?:\/\//i.test(r.value));
   if (bad) return toast("The " + bad.key + " link must start with https://", true);
   const { error } = await sb.from("store_settings").upsert(rows, { onConflict: "key" });
